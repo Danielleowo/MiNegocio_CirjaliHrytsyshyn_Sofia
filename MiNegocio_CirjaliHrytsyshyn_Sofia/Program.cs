@@ -1,396 +1,545 @@
-﻿namespace HealthyProducts;
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
 
-using System;
+namespace HealthyProducts;
 class Program
 {
-    static void Main(string[] args)
+    static void Main()
     {
-        //==============================================================
-        // Healthy Products: Ventas y caja
-        //==============================================================
+List<string> clientes = new List<string>();
+        List<decimal> importes = new List<decimal>();
+        Dictionary<int, string> tickets = new Dictionary<int, string>();
+        int[,] operacionesPorProductoYEntrega = new int[Productos.Length, Entregas.Length];
+        int opcion;
+
+        do
+        {
+            MostrarMenu();
+            opcion = LeerOpcion("Selecciona una opción: ", 0, 5);
+
+            switch (opcion)
+            {
+                case 1:
+                    RegistrarVenta(clientes, importes, tickets, operacionesPorProductoYEntrega);
+                    break;
+                case 2:
+                    MostrarCaja(clientes, importes);
+                    break;
+                case 3:
+                    MostrarHistorial(clientes, importes, tickets);
+                    break;
+                case 4:
+                    MostrarInforme(operacionesPorProductoYEntrega, Productos, Entregas);
+                    break;
+                case 5:
+                    MostrarFichaUltimaVenta(clientes, importes);
+                    break;
+            }
+        }
+        while (opcion != 0);
+
+        Console.WriteLine();
+        Console.WriteLine("Cerrando HealthyProducts...");
+        Console.WriteLine("Operaciones realizadas: " + importes.Count);
+        Console.WriteLine("Recaudación final: " + Euros(SumarImportes(importes)));
+        Console.WriteLine("¡Hasta pronto!");
+    }
+
+    static void MostrarMenu()
+    {
+        Console.WriteLine();
+        Console.WriteLine("==========================================");
+        Console.WriteLine("             HEALTHY PRODUCTS             ");
+        Console.WriteLine("==========================================");
+        Console.WriteLine("1. Registrar una nueva venta");
+        Console.WriteLine("2. Consultar la caja registradora");
+        Console.WriteLine("3. Ver historial y consultar tickets");
+        Console.WriteLine("4. Ver informe por producto y entrega");
+        Console.WriteLine("5. Ver ficha de la última venta");
+        Console.WriteLine("0. Salir");
+    }
 
 
-        // Datos de la caja
+    static string[] Productos =
+    {
+        "Pack de Frutas Frescas",
+        "Cesta de Verduras Con Envase Ecologico",
+        "SuperMix"
+    };
 
-        int operacionesRealizadas = 0;
-        Double recaudacion = 0;
-        Double operacionMasCara = 0;
-        string clienteOperacionMasCara = "";
+    static decimal[] PreciosProductos = { 8.00m, 12.00m, 15.00m };
 
-        int opcionPrincipal = 0;
+    static string[] Entregas = { "Recogida en tienda", "Envio a domicilio" };
+    static decimal[] SuplementosEntregas = { 0.00m, 3.00m };
 
-        //===================================================================
-        // MENU DE OPCIONES PRINCIPAL
-        //===================================================================
+    static Dictionary<string, decimal> PreciosExtras = new Dictionary<string, decimal>
+    {
+        { "Infusion Detox (20 bolsitas)", 2.50m },
+        { "SnackBar Energetica BIO", 3.00m },
+        { "Miel Pura Artesanal (500g)", 4.00m },
+        { "Aceite de Oliva Virgen Extra (250ml)", 5.00m }
+    };
+
+    static decimal CalcularPrecioExtras(List<string> elegidos)
+    {
+        decimal total = 0m;
+
+        foreach (string extra in elegidos)
+        {
+            if (PreciosExtras.ContainsKey(extra))
+            {
+                total += PreciosExtras[extra];
+            }
+        }
+        return total;
+    }
+
+    static decimal CalcularDescuento(decimal subtotal)
+    {
+        if (subtotal >= 20.00m)
+        {
+            return subtotal * 0.15m;
+        }
+        return 0m;
+    }
+
+
+    static int ElegirConPrecio(string titulo, string[] opciones, decimal[] precios)
+    {
+        Console.WriteLine();
+        Console.WriteLine(titulo);
+
+        for (int i = 0; i < opciones.Length; i++)
+        {
+            Console.WriteLine($"{i + 1}. {opciones[i]}: {Euros(precios[i])}");
+        }
+        return LeerOpcion("Selecciona una opción: ", 1, opciones.Length) - 1;
+    }
+
+    static List<string> ElegirExtras(decimal precioBase)
+    {
+        List<string> disponibles = new List<string>(PreciosExtras.Keys);
+        List<string> elegidos = new List<string>();
+        int opcion;
 
         do
         {
             Console.WriteLine();
-            Console.WriteLine("======================================");
-            Console.WriteLine("           HEALTHY PRODUCTS           ");
-            Console.WriteLine("======================================");
-            Console.WriteLine("1. Registrar una nueva venta");
-            Console.WriteLine("2. Consultar la caja registradora");
-            Console.WriteLine("0. Salir");
-            Console.Write("Selecione una opcion, porfavor: ");
+            Console.WriteLine("--- PRODUCTOS ADICIONALES PARA ESCOGER ---");
+            Console.WriteLine("Todos los productos incluyen garantía de origen ECO.");
 
-            if (!int.TryParse(Console.ReadLine(), out opcionPrincipal))
+            for (int i = 0; i < disponibles.Count; i++)
+
             {
-                Console.WriteLine("Opcion incorrecta. Introduce un numero valido.");
-                continue;
+                string extra = disponibles[i];
+                Console.WriteLine($"{i + 1}. Añadir {extra}: {Euros(PreciosExtras[extra])}");
             }
-            if (opcionPrincipal == 1)
+
+            Console.WriteLine("-1. Quitar un extra añadido");
+            Console.WriteLine(" 0. Terminar selección");
+            Console.WriteLine("Extras seleccionados: " + elegidos.Count);
+            Console.WriteLine("Precio actual provisional: " + Euros(precioBase + CalcularPrecioExtras(elegidos)));
+            opcion = LeerOpcion("Selecciona una opción: ", -1, disponibles.Count);
+
+            if (opcion == -1)
             {
-                //===================================================
-                // Parte 1. Datos del cliente
-                //===================================================
+                QuitarExtra(elegidos);
+            }
+            else if (opcion > 0)
+            {
+                string extra = disponibles[opcion - 1];
 
-                Console.WriteLine();
-                Console.WriteLine("--- Nueva Venta ---");
-
-                string nombreCliente;
-
-                do
+                if (elegidos.Contains(extra))
                 {
-                    Console.WriteLine("Nombre del cliente: ");
-                    nombreCliente = Console.ReadLine() ?? "";
-                    if (nombreCliente.Trim() == "")
-                    {
-                        Console.WriteLine("El nombre no puede estar vacio");
-                    }
-                }
-                while (nombreCliente.Trim() == "");
-
-                //============================================================
-                // Parte 2. Producto principal
-                //============================================================
-
-                int opcionProducto;
-                String producto = "";
-                double precioBase = 0;
-
-                do
-                {
-                    Console.WriteLine();
-                    Console.WriteLine("--- PRODUCTO PRINCIPAL ---");
-                    Console.WriteLine("1. Pack de Frutas Frescas: 8,00 euros");
-                    Console.WriteLine("2. Cesta de Verduras Con Envase Ecologico: 12,00 euros");
-                    Console.WriteLine("3. SuperMix (Frutos secos y semillas): 15,00 euros");
-
-                    if (!int.TryParse(Console.ReadLine(), out opcionProducto))
-                    {
-                        opcionProducto = 0;
-                    }
-
-                    if (opcionProducto < 1 || opcionProducto > 3)
-                    {
-                        Console.WriteLine("Debes seleccionar una opcion entre 1 y 3.");
-                    }
-                }
-                while (opcionProducto < 1 || opcionProducto > 3);
-
-                if (opcionProducto == 1)
-                {
-                    producto = "Pack de Frutas Frescas";
-                    precioBase = 8.00;
-                } 
-                else if (opcionProducto == 2)
-                {
-                    producto = "Cesta de Verduras Con Envase Ecologico";
-                    precioBase = 12.00;
+                    Console.WriteLine("Ya has añadido " + extra + ".");
                 }
                 else
                 {
-                    producto = "SuperMix";
-                    precioBase = 15.00;
+                    elegidos.Add(extra);
+                    Console.WriteLine(extra + " añadido.");
                 }
-                
-                //====================================================================
-                // Parte 3. Productos Adicionales para escoger
-                //====================================================================
-
-                bool tieneInfusion = false;
-                bool tieneFrutosSecos = false;
-                bool tieneMiel = false;
-                bool tieneAceite = false;
-
-                int opcionExtra;
-                int cantidadExtras = 0;
-                double precioExtras = 0;
-
-                do
-                {
-                    Console.WriteLine();
-                    Console.WriteLine("--- PRODUCTOS ADICIONALES PARA ESCOGER ---");
-                    Console.WriteLine("Todos los productos incluyen garania de origen ECO");
-                    Console.WriteLine("1. Infusion Detox (20 bolsitas): 2,50 euros");
-                    Console.WriteLine("2. SnackBar Energetica BIO: 3,00 euros");
-                    Console.WriteLine("3. Miel Pura Artesanal (500g): 4,00 euros");
-                    Console.WriteLine("4. Aceite de Oliva Virgen Extra (250ml): 5,00 euros");
-                    Console.WriteLine("0. Terminar seleccion");
-                    Console.WriteLine();
-                    Console.WriteLine("Extras selecciones: " + cantidadExtras);
-                    Console.WriteLine("Precio actual provisional: " + (precioBase + precioExtras).ToString("F2") + " euros");
-
-                    Console.Write("Selecciona una opcion: ");
-                    if (!int.TryParse(Console.ReadLine(), out opcionExtra))
-                    {
-                        opcionExtra = -1;
-                    }
-
-                    if (opcionExtra == 1)
-                    {
-                        if (tieneInfusion)
-                        {
-                            Console.WriteLine("Ya has añadido la Infusion Detox.");
-                        }
-                        else
-                        {
-                            tieneInfusion = true;
-                            precioExtras += 2.50;
-                            cantidadExtras++;
-                            Console.WriteLine("Infusion Detox añadida.");
-                        }
-                    }
-                    else if (opcionExtra == 2)
-                    {
-                        if (tieneFrutosSecos)
-                        {
-                            Console.WriteLine("Ya has añadido la snackBar energetica BIO.");
-                        }
-                        else
-                        {
-                            tieneFrutosSecos = true;
-                            precioExtras += 3.00;
-                            cantidadExtras++;
-                            Console.WriteLine("SnackBar Energetica BIO añadida.");
-                        }
-                    }
-                    else if (opcionExtra == 3)
-                    {
-                        if (tieneMiel)
-                        {
-                            Console.WriteLine("Ta has añadido la Miel Pura Artesanal.");
-                        }
-                        else
-                        {
-                            tieneMiel = true;
-                            precioExtras += 4.00;
-                            cantidadExtras++;
-                            Console.WriteLine("Miel Pura artesanal añadida.");
-                        }
-                    } 
-                    else if (opcionExtra == 4)
-                    {
-                        if (tieneAceite)
-                        {
-                            Console.WriteLine("Ya has añadido el aceite de Oliva Virgen Extra.");
-                        }
-                        else
-                        {
-                            tieneAceite = true;
-                            precioExtras += 5.00;
-                            cantidadExtras++;
-                            Console.WriteLine("Aceite de Oliva Virgen Extra añadido.");
-                        }
-                    }
-                    else if (opcionExtra != 0)
-                    {
-                        Console.WriteLine("Debes seleccionar una opcion ente 0 y 4.");
-                    }
-                } 
-                while (opcionExtra != 0);
-
-                //===================================================
-                // Parte 4. Forma de entrega especifica
-                //===================================================
-
-                int opcionEntrega;
-                string formaEntrega = "";
-                string direccion = "";
-                double suplementoEnvio = 0;
-
-                do
-                {
-                    Console.WriteLine();
-                    Console.WriteLine("--- FORMA DE ENTREGA ---");
-                    Console.WriteLine("1. Recogida en tienda: Sin suplemento");
-                    Console.WriteLine("2. Envio a domicilio: 3,00 euros ");
-                    Console.Write("Selecciona una Opcion: ");
-                    
-                    if (!int.TryParse(Console.ReadLine(), out opcionEntrega))
-                    {
-                        opcionEntrega = 0;
-                    }
-
-                    if (opcionEntrega < 1 || opcionEntrega > 2)
-                    {
-                        Console.WriteLine("Debes seleccionar la opcion 1 o 2.");
-                    }
-                }
-                while (opcionEntrega < 1 || opcionEntrega > 2);
-
-                if (opcionEntrega == 1)
-                {
-                    formaEntrega = "Recogida en tienda";
-                }
-                else
-                {
-                    formaEntrega = "Envio a domicilio";
-                    suplementoEnvio = 3.00;
-
-                    do
-                    {
-                        Console.Write("Direccion de entrega: ");
-                        direccion = Console.ReadLine() ?? "";
-
-                        if (direccion.Trim() == "")
-                        {
-                            Console.WriteLine("La direccion no puede estar vacia.");
-                        }
-                    }
-                    while (direccion.Trim() == "");
-                }
-
-                //=========================================================================
-                // Parte 5. Calculo del importe y descuento
-                //=========================================================================
-            
-                double subtotalProducto = precioBase + precioExtras;
-                double descuento = 0;
-
-                if (subtotalProducto >= 20.00)
-                {
-                    descuento = subtotalProducto * 0.15;
-                }
-                double totalVenta = subtotalProducto - descuento + suplementoEnvio;
-
-                Console.WriteLine();
-                Console.WriteLine("--- RESUMEN DEL IMPORTE ---");
-                Console.WriteLine("Producto y extras: " + subtotalProducto.ToString("F2") + " euros");
-                Console.WriteLine("Descuento aplicado: -" + descuento.ToString("F2") + " euros");
-                Console.WriteLine("Suplemento de envio: " + suplementoEnvio.ToString("F2") + " euros");
-                Console.WriteLine("TOTAL A PAGAR: " + totalVenta.ToString("F2") + " euros");
-
-                //================================================================================
-                // Parte 6. Cobro de la venta
-                //================================================================================
-
-                double importeEntregado = 0;
-
-                do
-                {
-                    Console.Write("Importe entregado por el cliente: ");
-                    if (!double.TryParse(Console.ReadLine(), out importeEntregado))
-                    {
-                        importeEntregado = 0;
-                    }
-
-                    if (importeEntregado < totalVenta)
-                    {
-                        Console.WriteLine("Importe isnuficiente. Debes introducir de nuevo el importe completo entregado.");
-                    }
-                }
-                while (importeEntregado < totalVenta);
-
-                double cambio = importeEntregado - totalVenta;
-
-                //==============================================================================================
-                // Parte 7. Actualizacion de la caja registradora
-                //==============================================================================================
-
-                operacionesRealizadas++;
-                recaudacion += totalVenta;
-
-                if (operacionesRealizadas == 1 || totalVenta > operacionMasCara)
-                {
-                    operacionMasCara = totalVenta;
-                    clienteOperacionMasCara = nombreCliente;
-                }
-
-                //==============================================================================================
-                // Parte 8. Ticket de la venta
-                //==============================================================================================
-
-                Console.WriteLine();
-                Console.WriteLine("======================================");
-                Console.WriteLine("       HEALTHY PRODUCTS - TICKET      ");
-                Console.WriteLine("======================================");
-                Console.WriteLine("Operacion numero: " + operacionesRealizadas);
-                Console.WriteLine("Cliente: " + nombreCliente);
-                Console.WriteLine("Producto principal: " + producto);
-                Console.WriteLine("Extras adicionales:");
-
-                if (cantidadExtras == 0)
-                {
-                    Console.WriteLine(" Ninguno");
-                }
-                else
-                {
-                    if (tieneInfusion) Console.WriteLine("  - Infusion Detox");
-                    if (tieneFrutosSecos) Console.WriteLine("  - SnackBAr Energetica BIO");
-                    if (tieneMiel) Console.WriteLine("  - Miel Pura Artesanal");
-                    if (tieneAceite) Console.WriteLine("  - Aceite de Oliva Virgen Extra");
-                }
-                
-                Console.WriteLine("Entrega: " + formaEntrega);
-                if (opcionEntrega == 2)
-                {
-                    Console.WriteLine("Direccion: " + direccion);
-                }
-
-                Console.WriteLine("--------------------------------------------------");
-                Console.WriteLine("Precio base:       " + precioBase.ToString("F2") + " euros");
-                Console.WriteLine("Extras:            " + precioExtras.ToString("F2") + " euros");
-                Console.WriteLine("Subtotal producto: " + subtotalProducto.ToString("F2") + " euros");
-                Console.WriteLine("Descuento:        -" + descuento.ToString("F2") + " euros");
-                Console.WriteLine("Suplemento envio:  " + suplementoEnvio.ToString("F2") + " euros");
-                Console.WriteLine("--------------------------------------------------");
-                Console.WriteLine("TOTAL:             " + totalVenta.ToString("F2") + " euros");
-                Console.WriteLine("Entregado:         " + importeEntregado.ToString("F2") + " euros");
-                Console.WriteLine("Cambio:            " + cambio.ToString("F2") + " euros");
-                Console.WriteLine("==================================================");
-                Console.WriteLine("¡Gracias por comprar en HealthyProducts!");
-            }
-            else if (opcionPrincipal == 2)
-            {
-                //================================================================
-                // CAJA REGISTRADORA DEL DIA
-                //================================================================
-
-                Console.WriteLine();
-                Console.WriteLine("===========================================");
-                Console.WriteLine("         CAJA REGISTRADORA DEL DIA         ");
-                Console.WriteLine("===========================================");
-
-                if (operacionesRealizadas == 0)
-                {
-                    Console.WriteLine("Todavia no se aregistrado ninguna venta.");
-                }
-                else
-                {
-                    double importeMedio = recaudacion / operacionesRealizadas;
-
-                    Console.WriteLine("Operaciones realizadas: " + operacionesRealizadas);
-                    Console.WriteLine("Recaudacion total: " + recaudacion.ToString("F2") + " euros");
-                    Console.WriteLine("Importe medio: " + importeMedio.ToString("F2") + " euros");
-                    Console.WriteLine("Operacion mas cara: " + operacionMasCara.ToString("F2") + " euros");
-                    Console.WriteLine("Cliente de la operacion mas cara: " + clienteOperacionMasCara);
-                }
-            }
-            else if (opcionPrincipal == 0)
-            {
-                Console.WriteLine();
-                Console.WriteLine("Cerrando HealthyProducts...");
-                Console.WriteLine("Operaciones realizadas: " + operacionesRealizadas);
-                Console.WriteLine("Recaudacion final: " + recaudacion.ToString("F2") + " euros");
-                Console.WriteLine("¡Hasta pronto!");
-            }
-            else
-            {
-                Console.WriteLine("Opcion incorrecta. Selecciona 1, 2 o 0.");
             }
         }
-        while (opcionPrincipal != 0);
+        while (opcion != 0);
+
+        return elegidos;
+    }
+
+    static void QuitarExtra(List<string> elegidos)
+    {
+        
+        if (elegidos.Count == 0)
+        {
+            Console.WriteLine("Todavía no has añadido extras.");
+            return;
+        }
+
+        for (int i = 0; i < elegidos.Count; i++)
+        {
+            Console.WriteLine($"{i + 1}. {elegidos[i]}");
+        }
+
+        int opcion = LeerOpcion("Extra que quieres quitar (0 para volver): ", 0, elegidos.Count);
+        if (opcion > 0)
+        {
+            string extra = elegidos[opcion - 1];
+            elegidos.RemoveAt(opcion - 1);
+            Console.WriteLine("Extra retirado: " + extra + ".");
+        }
+    }
+
+
+    static void RegistrarVenta(
+
+        List<string> clientes,
+        List<decimal> importes,
+        Dictionary<int, string> tickets,
+        int[,] operacionesPorProductoYEntrega)
+
+    {
+        Console.WriteLine();
+        Console.WriteLine("--- Nueva Venta ---");
+        string cliente = LeerTextoObligatorio("Nombre del cliente: ");
+
+        int indiceProducto = ElegirConPrecio("--- PRODUCTO PRINCIPAL ---", Productos, PreciosProductos);
+        decimal precioBase = PreciosProductos[indiceProducto];
+
+        List<string> extras = ElegirExtras(precioBase);
+
+        int indiceEntrega = ElegirConPrecio("--- FORMA DE ENTREGA ---", Entregas, SuplementosEntregas);
+        decimal suplementoEnvio = SuplementosEntregas[indiceEntrega];
+        string direccion = "";
+
+        if (indiceEntrega == 1)
+
+        {
+            direccion = LeerTextoObligatorio("Dirección de entrega: ");
+        }
+
+        decimal precioExtras = CalcularPrecioExtras(extras);
+        decimal subtotalProducto = precioBase + precioExtras;
+        decimal descuento = CalcularDescuento(subtotalProducto);
+        decimal totalVenta = subtotalProducto - descuento + suplementoEnvio;
+
+        string desglose = PrepararDesglose(precioBase, precioExtras, subtotalProducto, descuento, suplementoEnvio, totalVenta);
+
+        Console.WriteLine();
+        Console.WriteLine("--- RESUMEN DEL IMPORTE ---");
+        Console.WriteLine(desglose);
+
+        decimal importeEntregado = Cobrar(totalVenta);
+        decimal cambio = importeEntregado - totalVenta;
+
+        int numeroOperacion = importes.Count + 1;
+        string ticket = PrepararTicket(
+            numeroOperacion, cliente, indiceProducto, extras, indiceEntrega, direccion,
+            desglose, importeEntregado, cambio);
+
+        // Solo se actualizan las estructuras al confirmar y cobrar la operación.
+
+        clientes.Add(cliente);
+        importes.Add(totalVenta);
+        tickets.Add(numeroOperacion, ticket);
+        operacionesPorProductoYEntrega[indiceProducto, indiceEntrega]++;
+
+        Console.WriteLine();
+        Console.WriteLine(ticket);
+        Console.WriteLine("¡Gracias por comprar en HealthyProducts!");
+    }
+    static decimal Cobrar(decimal total)
+    {
+        decimal entregado;
+
+        do
+        {
+            entregado = LeerImporte("Importe entregado por el cliente: ");
+            if (entregado < total)
+            {
+                Console.WriteLine("Importe insuficiente. Debes introducir de nuevo el importe completo entregado.");
+            }
+        }
+        while (entregado < total);
+        return entregado;
+    }
+
+    static string PrepararTicket(
+        int numeroOperacion,
+        string cliente,
+        int indiceProducto,
+        List<string> extras,
+        int indiceEntrega,
+        string direccion,
+        string desglose,
+        decimal entregado,
+        decimal cambio)
+    {
+        string texto = "======================================\n"
+            + "       HEALTHY PRODUCTS - TICKET      \n"
+            + "======================================\n"
+            + "Operación número: " + numeroOperacion + "\n"
+            + "Cliente: " + cliente + "\n"
+            + "Producto principal: " + Productos[indiceProducto] + "\n"
+            + "Extras adicionales:";
+
+        if (extras.Count == 0)
+        {
+            texto += "\n  Ninguno";
+        }
+        else
+        {
+            foreach (string extra in extras)
+            {
+                texto += $"\n  - {extra}";
+            }
+        }
+
+        texto += $"\nEntrega: {Entregas[indiceEntrega]}";
+        if (indiceEntrega == 1)
+        {
+            texto += $"\nDirección: {direccion}";
+        }
+
+        texto += "\n--------------------------------------------------\n"
+            + desglose
+            + "\n--------------------------------------------------\n"
+            + $"Entregado:         {Euros(entregado)}\n"
+            + $"Cambio:            {Euros(cambio)}\n"
+            + "==================================================";
+        return texto;
+    }
+
+    static string PrepararDesglose(
+        decimal precioBase,
+        decimal extras,
+        decimal subtotal,
+        decimal descuento,
+        decimal suplemento,
+        decimal total)
+    {
+
+        return $"Precio base:       {Euros(precioBase)}\n"
+            + $"Extras:            {Euros(extras)}\n"
+            + $"Subtotal producto: {Euros(subtotal)}\n"
+            + $"Descuento:        -{Euros(descuento)}\n"
+            + $"Suplemento envío:  {Euros(suplemento)}\n"
+            + $"TOTAL A PAGAR:     {Euros(total)}";
+    }
+
+    static decimal SumarImportes(List<decimal> importes)
+    {
+        decimal suma = 0m;
+
+        foreach (decimal importe in importes)
+        {
+            suma += importe;
+        }
+
+        return suma;
+    }
+
+    static void MostrarCaja(List<string> clientes, List<decimal> importes)
+    {
+        Console.WriteLine();
+        Console.WriteLine("===========================================");
+        Console.WriteLine("         CAJA REGISTRADORA DEL DÍA         ");
+        Console.WriteLine("===========================================");
+
+        if (importes.Count == 0)
+        {
+            Console.WriteLine("Todavía no se ha registrado ninguna venta.");
+            return;
+        }
+
+        decimal recaudacion = SumarImportes(importes);
+        int posicionMaximo = 0;
+
+        for (int i = 1; i < importes.Count; i++)
+        {
+            if (importes[i] > importes[posicionMaximo])
+            {
+                posicionMaximo = i;
+            }
+        }
+
+        Console.WriteLine("Operaciones realizadas: " + importes.Count);
+        Console.WriteLine("Recaudación total: " + Euros(recaudacion));
+        Console.WriteLine("Importe medio: " + Euros(recaudacion / importes.Count));
+        Console.WriteLine("Operación más cara: " + Euros(importes[posicionMaximo]));
+        Console.WriteLine("Cliente de la operación más cara: " + clientes[posicionMaximo]);
+    }
+
+    static void MostrarHistorial(
+        List<string> clientes, List<decimal> importes, Dictionary<int, string> tickets)
+    {
+        Console.WriteLine();
+        Console.WriteLine("--- HISTORIAL DE VENTAS ---");
+
+        if (importes.Count == 0)
+        {
+            Console.WriteLine("El historial está vacío.");
+            return;
+        }
+
+        for (int i = 0; i < importes.Count; i++)
+        {
+            Console.WriteLine("#{0}  {1}  {2}", i + 1, clientes[i], Euros(importes[i]));
+        }
+
+        int numero;
+
+        do
+        {
+            numero = LeerEntero("Número de ticket (0 para volver): ");
+
+            if (tickets.ContainsKey(numero))
+            {
+                Console.WriteLine();
+                Console.WriteLine(tickets[numero]);
+            }
+            else if (numero != 0)
+            {
+                Console.WriteLine("No hay ningún ticket con ese número.");
+            }
+        }
+        while (numero != 0);
+
+    }
+
+    static void MostrarInforme(int[,] operaciones, string[] productos, string[] entregas)
+    {
+        const string separador = " | ";
+
+        Console.WriteLine();
+        Console.WriteLine("--- OPERACIONES POR PRODUCTO Y ENTREGA ---");
+        Console.Write("Producto");
+
+        foreach (string entrega in entregas)
+        {
+            Console.Write(separador + entrega);
+        }
+
+        Console.Write(separador + "Total");
+        Console.WriteLine();
+
+        int[] totalesPorEntrega = new int[operaciones.GetLength(1)];
+        int totalGeneral = 0;
+
+        for (int fila = 0; fila < operaciones.GetLength(0); fila++)
+
+        {
+            Console.Write(productos[fila]);
+            int totalFila = 0;
+
+            for (int columna = 0; columna < operaciones.GetLength(1); columna++)
+            {
+                int cantidad = operaciones[fila, columna];
+                Console.Write(separador + cantidad);
+                totalFila += cantidad;
+                totalesPorEntrega[columna] += cantidad;
+            }
+            Console.Write(separador + totalFila);
+            Console.WriteLine();
+            totalGeneral += totalFila;
+        }
+        Console.Write("Total");
+        foreach (int totalEntrega in totalesPorEntrega)
+        {
+            Console.Write(separador + totalEntrega);
+        }
+        Console.Write(separador + totalGeneral);
+        Console.WriteLine();
+    }
+
+    static void MostrarFichaUltimaVenta(List<string> clientes, List<decimal> importes)
+    {
+        Console.WriteLine();
+        Console.WriteLine("--- FICHA DE LA ÚLTIMA VENTA ---");
+
+        if (importes.Count == 0)
+        {
+            Console.WriteLine("Todavía no se ha registrado ninguna venta.");
+            return;
+        }
+        int ultimo = importes.Count - 1;
+        ArrayList ficha = new ArrayList();
+        ficha.Add(ultimo + 1);
+        ficha.Add(clientes[ultimo]);
+        ficha.Add(importes[ultimo]);
+
+        Console.WriteLine("Operación número: {0}", ficha[0]);
+        Console.WriteLine("Cliente: {0}", ficha[1]);
+        Console.WriteLine("Total: {0}", Euros(Convert.ToDecimal(ficha[2])));
+    }
+
+    static string LeerLinea(string mensaje)
+    {
+        Console.Write(mensaje);
+        string? texto = Console.ReadLine();
+        return texto ?? "";
+    }
+
+    static string LeerTextoObligatorio(string mensaje)
+    {
+        string texto;
+        do
+        {
+            texto = LeerLinea(mensaje).Trim();
+            if (texto == "")
+            {
+                Console.WriteLine("Este dato es obligatorio.");
+            }
+        }
+        while (texto == "");
+        return texto;
+    }
+    static int LeerEntero(string mensaje)
+    {
+        int numero;
+        while (!int.TryParse(LeerLinea(mensaje).Trim(), out numero))
+        {
+            Console.WriteLine("Introduce un número entero válido.");
+        }
+        return numero;
+    }
+
+    static int LeerOpcion(string mensaje, int minimo, int maximo)
+    {
+        int opcion;
+        do
+        {
+            opcion = LeerEntero(mensaje);
+            if (opcion < minimo || opcion > maximo)
+            {
+                Console.WriteLine($"Selecciona una opción entre {minimo} y {maximo}.");
+            }
+        }
+        while (opcion < minimo || opcion > maximo);
+        return opcion;
+    }
+
+    static decimal LeerImporte(string mensaje)
+    {
+        decimal importe;
+
+        do
+        {
+            while (!decimal.TryParse(LeerLinea(mensaje).Trim(), out importe))
+            {
+                Console.WriteLine("Introduce un importe numérico válido.");
+            }
+
+            if (importe < 0m || importe > 10000m)
+            {
+                Console.WriteLine("Introduce un importe entre 0 y 10000.");
+            }
+        }
+        while (importe < 0m || importe > 10000m);
+
+        return importe;
+    }
+    static string Euros(decimal importe)
+    {
+        return importe.ToString("F2") + " euros";
     }
 }

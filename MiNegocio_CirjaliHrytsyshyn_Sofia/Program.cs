@@ -543,3 +543,14 @@ List<string> clientes = new List<string>();
         return importe.ToString("F2") + " euros";
     }
 }
+
+// Odio
+// La
+// Fecha
+// De
+// Entrega
+// Tengo
+// Que
+// Irme
+// De
+// Viaje
